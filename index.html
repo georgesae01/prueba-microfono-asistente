@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prueba de micrófono</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f4f9;
+      margin: 0;
+      padding: 25px;
+      color: #222;
+    }
+
+    .contenedor {
+      max-width: 600px;
+      margin: 30px auto;
+      background: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 3px 15px #0002;
+      text-align: center;
+    }
+
+    h1 {
+      color: #174ea6;
+    }
+
+    button {
+      padding: 14px 20px;
+      margin: 8px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    #probar {
+      background: #174ea6;
+      color: white;
+    }
+
+    #iniciar {
+      background: #188038;
+      color: white;
+    }
+
+    #detener {
+      background: #c5221f;
+      color: white;
+    }
+
+    #estado {
+      margin: 20px 0;
+      font-weight: bold;
+    }
+
+    #resultado {
+      min-height: 100px;
+      padding: 15px;
+      background: #f1f3f4;
+      border-radius: 8px;
+      text-align: left;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="contenedor">
+
+  <h1>🎤 Prueba de micrófono</h1>
+
+  <p>Esta página permite comprobar el micrófono y el dictado por voz.</p>
+
+  <button id="probar" onclick="probarMicrofono()">
+    Probar micrófono
+  </button>
+
+  <button id="iniciar" onclick="iniciarDictado()">
+    Iniciar dictado
+  </button>
+
+  <button id="detener" onclick="detenerDictado()">
+    Detener
+  </button>
+
+  <div id="estado">Esperando prueba...</div>
+
+  <h3>Texto reconocido:</h3>
+
+  <div id="resultado"></div>
+
+</div>
+
+<script>
+let reconocimiento = null;
+let microfonoActivo = null;
+
+function estado(mensaje) {
+  document.getElementById("estado").textContent = mensaje;
+}
+
+async function probarMicrofono() {
+  try {
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+      estado("El navegador no permite acceder al micrófono desde esta página.");
+      return;
+    }
+
+    estado("Solicitando permiso del micrófono...");
+
+    microfonoActivo =
+      await navigator.mediaDevices.getUserMedia({ audio: true });
+
+    estado("¡Micrófono autorizado y funcionando!");
+
+    microfonoActivo.getTracks().forEach(track => track.stop());
+    microfonoActivo = null;
+
+  } catch (error) {
+    estado("Error del micrófono: " + error.message);
+  }
+}
+
+function iniciarDictado() {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    estado("El navegador no tiene disponible el reconocimiento de voz.");
+    return;
+  }
+
+  reconocimiento = new SpeechRecognition();
+
+  reconocimiento.lang = "es-CO";
+  reconocimiento.continuous = true;
+  reconocimiento.interimResults = true;
+
+  reconocimiento.onstart = function() {
+    estado("🎤 Escuchando... Habla ahora.");
+  };
+
+  reconocimiento.onresult = function(event) {
+    let texto = "";
+
+    for (let i = 0; i < event.results.length; i++) {
+      texto += event.results[i][0].transcript + " ";
+    }
+
+    document.getElementById("resultado").textContent = texto;
+  };
+
+  reconocimiento.onerror = function(event) {
+    estado("Error de dictado: " + event.error);
+  };
+
+  reconocimiento.onend = function() {
+    estado("Dictado finalizado.");
+  };
+
+  reconocimiento.start();
+}
+
+function detenerDictado() {
+  if (reconocimiento) {
+    reconocimiento.stop();
+    reconocimiento = null;
+  }
+
+  if (microfonoActivo) {
+    microfonoActivo.getTracks().forEach(track => track.stop());
+    microfonoActivo = null;
+  }
+
+  estado("Prueba detenida.");
+}
+</script>
+
+</body>
+</html>
